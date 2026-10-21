@@ -8,6 +8,29 @@
 - ✅ `/groupid` 命令查询当前群ID
 - ✅ `/start` 命令获取帮助信息
 
+## 凭据配置与轮换
+
+`BOT_TOKEN` 是必需环境变量。程序不再提供默认 Token；未设置或只有空白时会停止启动。
+
+本仓库以前公开过 Token，必须先在官方 [@BotFather](https://t.me/BotFather) 撤销旧 Token，
+再将新 Token 填入实际部署服务的 Secret/环境变量设置。仅删除文件中的 Token 不会使旧 Token 失效，
+Git 历史和外部副本也可能仍包含旧值。更新环境变量后重启服务，核对 webhook 并验证机器人功能。
+
+本地运行时，复制 `.env.example` 为 `.env`，由你在本地编辑器中填写新 Token，再加载环境变量：
+
+```bash
+cp .env.example .env
+chmod 600 .env
+# 在编辑器中填写 .env；不要把 Token 粘贴进命令行、聊天或提交记录。
+set +x
+set -a
+. ./.env
+set +a
+```
+
+`.env` 已被 Git 和 Docker 构建上下文忽略。不要使用 `git add -f` 强制加入它。
+以下 curl 示例从标准输入读取配置，避免将含 Token 的 URL 写入进程参数；执行时保持 shell tracing 关闭。
+
 ## 部署选项
 
 ### 选项1: Railway.app (推荐，简单快速)
@@ -27,7 +50,7 @@ git commit -m "Initial commit"
 4. 连接你的GitHub仓库
 5. 选择这个项目
 6. 在环境变量中设置：
-   - `BOT_TOKEN`: `5672103389:AAHoMjP10573orh48XNGaCZrEf6I5kukKM0`
+   - `BOT_TOKEN`: 在平台的 Secret/环境变量中填写新 Token，禁止写入仓库
    - `PORT`: `5000` (Railway会自动处理)
 
 #### 步骤3: 获取Webhook URL
@@ -35,8 +58,11 @@ git commit -m "Initial commit"
 2. 在本地运行以下命令设置webhook：
 
 ```bash
-curl -X POST https://api.telegram.org/bot5672103389:AAHoMjP10573orh48XNGaCZrEf6I5kukKM0/setWebhook \
-  -d "url=https://groupinfo-bot-prod.up.railway.app/webhook"
+curl --config - <<EOF
+url = "https://api.telegram.org/bot${BOT_TOKEN}/setWebhook"
+request = "POST"
+data-urlencode = "url=https://groupinfo-bot-prod.up.railway.app/webhook"
+EOF
 ```
 
 ### 选项2: Render.com (免费，稳定)
@@ -60,14 +86,17 @@ git push origin main
    - Build Command: `pip install -r requirements.txt`
    - Start Command: `gunicorn groupInfo:app`
    - Environment Variables:
-     - `BOT_TOKEN`: `5672103389:AAHoMjP10573orh48XNGaCZrEf6I5kukKM0`
+     - `BOT_TOKEN`: 在平台的 Secret/环境变量中填写新 Token，禁止写入仓库
 
 #### 步骤3: 设置Webhook
 部署完成后，获取你的服务URL（如 `https://groupinfo-bot.onrender.com`）：
 
 ```bash
-curl -X POST https://api.telegram.org/bot5672103389:AAHoMjP10573orh48XNGaCZrEf6I5kukKM0/setWebhook \
-  -d "url=https://groupinfo-bot.onrender.com/webhook"
+curl --config - <<EOF
+url = "https://api.telegram.org/bot${BOT_TOKEN}/setWebhook"
+request = "POST"
+data-urlencode = "url=https://groupinfo-bot.onrender.com/webhook"
+EOF
 ```
 
 ### 选项3: PythonAnywhere (免费+付费)
@@ -105,15 +134,20 @@ ngrok http 5000
 
 # 会获得一个公网URL，如: https://xxxx-xxxx-xxxx.ngrok.io
 # 设置webhook：
-curl -X POST https://api.telegram.org/bot5672103389:AAHoMjP10573orh48XNGaCZrEf6I5kukKM0/setWebhook \
-  -d "url=https://xxxx-xxxx-xxxx.ngrok.io/webhook"
+curl --config - <<EOF
+url = "https://api.telegram.org/bot${BOT_TOKEN}/setWebhook"
+request = "POST"
+data-urlencode = "url=https://xxxx-xxxx-xxxx.ngrok.io/webhook"
+EOF
 ```
 
 ## 验证Webhook设置
 
 查看当前webhook配置：
 ```bash
-curl https://api.telegram.org/bot5672103389:AAHoMjP10573orh48XNGaCZrEf6I5kukKM0/getWebhookInfo
+curl --config - <<EOF
+url = "https://api.telegram.org/bot${BOT_TOKEN}/getWebhookInfo"
+EOF
 ```
 
 应该返回类似的信息：
@@ -142,7 +176,7 @@ curl https://api.telegram.org/bot5672103389:AAHoMjP10573orh48XNGaCZrEf6I5kukKM0/
 
 ### Q: 为什么bot没有响应？
 A: 检查以下几点：
-1. Webhook是否正确设置：`curl https://api.telegram.org/bot{TOKEN}/getWebhookInfo`
+1. Webhook是否正确设置：使用上文“验证Webhook设置”的命令检查。
 2. 服务是否在线且运行
 3. 检查服务日志是否有错误
 
@@ -153,7 +187,10 @@ A:
 
 ### Q: 如何移除webhook并改用轮询？
 ```bash
-curl -X POST https://api.telegram.org/bot{TOKEN}/deleteWebhook
+curl --config - <<EOF
+url = "https://api.telegram.org/bot${BOT_TOKEN}/deleteWebhook"
+request = "POST"
+EOF
 ```
 
 ## 监控和维护
@@ -165,7 +202,9 @@ curl https://your-domain.com/health
 
 ### 查看最近的webhook更新
 ```bash
-curl https://api.telegram.org/bot{TOKEN}/getUpdates
+curl --config - <<EOF
+url = "https://api.telegram.org/bot${BOT_TOKEN}/getUpdates"
+EOF
 ```
 
 ## 安全建议

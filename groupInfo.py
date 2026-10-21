@@ -11,7 +11,9 @@ logger = logging.getLogger(__name__)
 app = Flask(__name__)
 
 # Bot配置
-BOT_TOKEN = os.environ.get('BOT_TOKEN', '5672103389:AAHoMjP10573orh48XNGaCZrEf6I5kukKM0')
+BOT_TOKEN = os.environ.get('BOT_TOKEN', '').strip()
+if not BOT_TOKEN:
+    raise RuntimeError('BOT_TOKEN must be set in the environment')
 BOT_API_URL = f"https://api.telegram.org/bot{BOT_TOKEN}"
 
 # Webhook路径
@@ -31,7 +33,8 @@ def send_message(chat_id, text):
         response.raise_for_status()
         return True
     except Exception as e:
-        logger.error(f"发送消息失败: {e}")
+        # Telegram request errors can contain the token-bearing URL.
+        logger.error("发送消息失败 (%s)", type(e).__name__)
         return False
 
 
